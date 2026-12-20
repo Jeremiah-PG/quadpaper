@@ -1,0 +1,10 @@
+test_that("imported data has 30 rows and distinct x values", {
+  path <- system.file("extdata", "ai.csv", package = "quadfit")
+  expect_true(nzchar(path))
+  d <- read.csv(path)
+  expect_named(d, c("x", "y"))
+  expect_equal(nrow(d), 30)
+  expect_equal(anyDuplicated(d$x), 0)
+  expect_equal(d$x, seq(-7.5, 7, by = 0.5))
+  expect_false(anyNA(d$y))
+})

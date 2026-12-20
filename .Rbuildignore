@@ -1,0 +1,9 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^plotting-sheet\.pdf$
+^\.github$
+^doc$
+^Meta$
+^reference-graph\.png$
+^plotting-points\.txt$
+^draft-report\.pdf$

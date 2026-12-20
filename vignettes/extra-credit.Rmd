@@ -1,0 +1,155 @@
+---
+title: "Extra credit: fitting a quadratic to hand-plotted data"
+author: "Jeremiah Gorremuchu"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Extra credit: fitting a quadratic to hand-plotted data}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6, fig.height = 4.5)
+library(quadfit)
+```
+
+## Choosing of estimates
+I chose the curve through its shape, $y = a(x - h)^2 + k$, with $a = 0.15$, $h = -1$ and $k = 5$.
+Expanding gives $b_0 = ah^2 + k = 5.15$, $b_1 = -2ah = 0.3$ and $b_2 = a = 0.15$.
+The true curve runs from 5.0 to 14.6, which leaves room on the paper for errors with standard deviation 2.09. I first considered $h = -0.5$, but the expected t-ratio for $b_1$ was then only 1.7; moving to $h = -1$ raises it to 3.4.
+
+```{r design}
+beta  <- c(5.15, 0.3, 0.15)        # a = 0.15, h = -1, k = 5
+x     <- seq(-7.5, 7, by = 0.5)    # 30 x values (a grid is easier to plot)
+sigma <- 2.09                      # 2.[mm], birth month
+seed  <- 0920                       # birthday [mmdd]
+chk <- check_design(beta, x, sigma, ylim = c(0, 22))
+```
+
+## Computing the curves
+The errors are independent normal draws with standard deviation `r sigma`, generated after `set.seed(`r seed`)`.
+The table lists the 30 pairs $(x, y_1)$, where $y_1$ is the simulated value rounded to one decimal.
+These are the values plotted by hand.
+```{r simulate}
+dat <- simulate_quad(beta, x, sigma, seed)
+knitr::kable(dat[, c("x", "y1")])
+```
+
+## Simulating the errors
+I used AI read the points from a photo of my paper.
+```{r out.width = "45%"}
+knitr::include_graphics(system.file("extdata", "paper-points.jpg", package = "quadfit"))
+```
+
+**Model:** Claude Sonnet.
+
+**Prompt:** This is a photo of graph paper. The x axis has 1 cm per unit and the y axis has 1 cm per unit; the grid lines are 1 mm. For each of these 30 x values: -7.5 to 7, with intermediary steps of 0.5, read the y coordinate of the plotted point to the nearest 0.1 and return a CSV with columns x and y. If a point is missing or ambiguous, put NA. 
+
+The model enlarged four sections of the photo and measured each dot against the surrounding grid lines.
+
+```{r}
+original <- data.frame(x = dat$x, y = dat$y1)
+paper <- read.csv(system.file("extdata", "ai.csv", package = "quadfit"))
+cmp <- compare_datasets(original, paper)
+cmp
+```
+Of the 30 values, `r cmp$n_wrong` differ from `y1` by more than 0.05. The largest difference is `r round(cmp$max_abs_diff, 2)` and the RMSE is `r round(cmp$rmse, 3)`.
+The values that differ are:
+```{r}
+d <- data.frame(x = dat$x, y1 = dat$y1, paper = paper$y,
+                difference = round(paper$y - dat$y1, 1))
+knitr::kable(d[abs(d$difference) > 0.05, ], row.names = FALSE)
+```
+
+The two largest differences are at x = -7.5 and x = 1.5. In the enlarged photo those dots sit at about 12.0 and 3.6, not at 11.8 and 3.4, so they look like plotting errors rather than reading errors.The differences of 0.1 are one small square, about the width of a dot, and the photo cannot show whether they come from plotting or from reading.
+
+For comparison, this is the error from rounding to one decimal alone:
+```{r}
+rnd <- compare_datasets(data.frame(x = dat$x, y = dat$y), original)
+rnd
+```
+
+## Fit
+
+```{r}
+res <- fit_quad(transform(paper, y1 = y), "y1", beta)
+knitr::kable(res$table, digits = 3)
+```
+
+```{r}
+knitr::kable(data.frame(assigned = sigma, estimated = res$sigma_hat), digits = 3)
+```
+
+All three 95% intervals cover the true values. The interval for $b_1$ also contains 0, so these data alone would not show that there is a linear term, although the true value is 0.3. The intervals for $b_0$ and $b_2$ exclude 0.
+
+### Standard errors from the matrix formula
+The estimated covariance matrix of the coefficients is $\hat\sigma^2 (X^\top X)^{-1}$, where $X$ has columns 1, $x$ and $x^2$. The two sets of standard errors are same. 
+
+```{r matrix-check}
+X <- cbind(1, paper$x, paper$x^2)
+V <- res$sigma_hat^2 * solve(crossprod(X))
+se_matrix <- sqrt(diag(V))
+se_lm <- unname(summary(res$fit)$coefficients[, "Std. Error"])
+knitr::kable(data.frame(term = c("b0", "b1", "b2"), matrix_formula = se_matrix,
+                        summary_lm = se_lm), digits = 6)
+all.equal(se_matrix, se_lm)
+```
+
+## Plots
+```{r}
+plot_overlay(transform(paper, y1 = y), res$fit, beta)
+```
+
+```{r}
+plot(paper$x, resid(res$fit), pch = 19, xlab = "x", ylab = "residual")
+abline(h = 0, lty = 2)
+```
+
+The residuals scatter around 0 with no clear curve or funnel, which is what the model assumes.
+The largest is at x = 5, where the point lies about 5.5 above the fitted curve, roughly 2.5 times the estimated error standard deviation.
+
+These are the fitted values at integer x, for drawing the fitted curve on the paper:
+```{r}
+knitr::kable(curve_table(res$fit, seq(-7, 7, by = 1)), digits = 1)
+```
+
+```{r out.width = "45%"}
+knitr::include_graphics(system.file("extdata", "paper.jpg", package = "quadfit"))
+```
+
+The curves on the paper are freehand and do not follow the calculated values closely.
+The blue fitted curve is about 1.5 units too high at both ends: it reaches about 12.4 at x = -7 and 14.4 at x = 7, where the fitted values are `r round(predict(res$fit, data.frame(x = -7)), 1)` and `r round(predict(res$fit, data.frame(x = 7)), 1)`.
+The pencil curve has its lowest point near x = 0 at about 5.5, while the true curve has its lowest point at x = -1, where y = 5. The plot made by R above shows both curves correctly and fixes the error caused by the hand drawing the plots, which is close but not the real estimate. 
+
+## Checking the standard errors
+```{r mc}
+mc <- mc_check(beta, x, sigma, nrep = 1000)
+knitr::kable(mc, digits = 3)
+```
+Over 1000 repeats, the standard deviation of each estimate is close to the average reported standard error. Between `r round(100 * min(mc$coverage_95), 1)`% and `r round(100 * max(mc$coverage_95), 1)`% of the intervals cover the truth, close to the 95% confidence intervals.
+
+### Fit to the estimated unrounded values
+```{r}
+exact <- fit_quad(dat, "y", beta)
+rounded <- fit_quad(dat, "y1", beta)
+knitr::kable(data.frame(
+  term = c("b0", "b1", "b2"),
+  est_exact = exact$table$estimate, est_rounded = rounded$table$estimate,
+  est_paper = res$table$estimate,
+  se_exact = exact$table$se, se_rounded = rounded$table$se,
+  se_paper = res$table$se), digits = 3)
+```
+Between the exact and the rounded values, the only change in the first two decimals is in the estimate of $b_0$, from 5.34 to 5.33; the standard errors do not change.
+With the values read from the paper, $b_0$ moves to 5.32 and its standard error from 0.62 to 0.61.
+All of these shifts are far smaller than the standard errors themselves.
+
+## Estimates and SE 
+```{r correlation}
+round(cov2cor(vcov(res$fit)), 2)
+```
+
+All three of my intervals covered the true coefficients. Each interval misses about 5% of the time, so the chance that all three cover at once is below 95%.Rounding of data was the smallest source of error, with an RMSE of 0.03. The comparison with the paper gave 0.08, which combines plotting and reading errors. Plotting of points added the largest errors, because the two largest differences of 0.2, are visible in where I put the points.
+
+The estimates of b0 and b2 are strongly correlated, at -0.74. Because $x^2$ is positive, a larger b2 raises the whole curve, and b0 has to fall to compensate. The slope b1 is nearly uncorrelated with both because my x values are almost symmetric around 0.
+
+The AI scan on my images found all 30 points and was never off by more than 0.2. Half of its values matched `y1` exactly. Without the R original it would be difficult to find the errors and large difference in residuals.  A residual check would only catch big mistakes, though: an error of 0.2 is usually not significant.

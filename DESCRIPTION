@@ -1,0 +1,13 @@
+Package: quadfit
+Title: Extra Credit: Quadratic Regression from Hand-Plotted Data
+Version: 0.1.0
+Authors@R: person("Jeremiah", "Gorremuchu", email = "jeremiah_gorremuchu@hsph.harvard.edu", role = c("aut", "cre"))
+Description: Code and vignette for the BST 260 extra credit problem.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
+Suggests: knitr, rmarkdown, testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Imports: stats, graphics
