@@ -1,7 +1,45 @@
-[![R-CMD-check](https://github.com/Jeremiah-PG/ecquad/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/Jeremiah-PG/ecquad/actions/workflows/R-CMD-check.yaml)
+# quadfit
 
-`quadfit` is a BST 260 extra credit project: a quadratic regression fitted to simulated data that were plotted by hand and read back from graph paper.
+[![R-CMD-check](https://github.com/Jeremiah-PG/quadpaper/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/Jeremiah-PG/quadpaper/actions/workflows/R-CMD-check.yaml)
 
-Install: `remotes::install_github("Jeremiah-PG/ecquad")`
+## Overview
 
-Build the vignette: clone the repository and run `devtools::build_vignettes()` from its root folder.
+This R package was developed for the BST 260 extra credit assignment.
+It performs quadratic regression on simulated data that were plotted
+by hand and subsequently extracted from graph paper.
+
+The package includes functions for data simulation, least-squares
+estimation, confidence interval calculation, visualization and
+Monte Carlo validation of standard errors.
+
+## Installation
+
+```r
+remotes::install_github("Jeremiah-PG/quadpaper")
+```
+
+## Usage
+
+```r
+library(quadfit)
+```
+
+## Building the vignette
+
+Clone this repository, open the RStudio project and run:
+
+```r
+devtools::build_vignettes()
+```
+
+## Running tests
+
+```r
+devtools::test()
+```
+
+## Checking the package
+
+```r
+devtools::check()
+```
